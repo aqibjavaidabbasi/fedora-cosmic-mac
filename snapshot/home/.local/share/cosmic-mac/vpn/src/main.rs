@@ -25,7 +25,7 @@ use cosmic::{
     iced::{Alignment, Length, Subscription, stream, window},
     surface,
     theme::Button,
-    widget::{Column, button, container, row, text, toggler},
+    widget::{Column, button, container, icon, row, text, toggler},
 };
 use tokio::io::{AsyncBufReadExt, BufReader};
 
@@ -48,6 +48,8 @@ enum Link {
 struct Entry {
     name: String,
     link: Link,
+    /// unix time the connection was activated (connected ones only)
+    since: Option<u64>,
 }
 
 async fn nmcli(args: &[&str]) -> Result<String, String> {
@@ -77,14 +79,24 @@ async fn gather() -> Vec<Entry> {
                 Some("deactivating") => Link::Disconnecting,
                 _ => Link::Down,
             };
-            Entry { name: f[0].clone(), link }
+            Entry { name: f[0].clone(), link, since: None }
         })
         .collect();
+    for e in out.iter_mut().filter(|e| e.link == Link::Connected) {
+        e.since = nmcli(&["-t", "-g", "connection.timestamp", "connection", "show", "id", &e.name]).await.ok().and_then(|t| t.trim().parse().ok());
+    }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
 }
 
 /// First line of nmcli's complaint, in plain words.
+/// "5m", "1h 02m".
+fn elapsed(since: Option<u64>) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let mins = since.map_or(0, |s| now.saturating_sub(s) / 60);
+    if mins < 60 { format!("{mins}m") } else { format!("{}h {:02}m", mins / 60, mins % 60) }
+}
+
 fn explain(raw: &str) -> String {
     let line = raw.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
     let line = line.trim_start_matches("Error:").trim();
@@ -251,7 +263,7 @@ impl cosmic::Application for Vpn {
                 self.error = result.err().map(|e| (name, e));
                 return Self::refresh();
             }
-            Message::Tick => self.frame = (self.frame + 1) % SPINNER.len(),
+            Message::Tick => self.frame = (self.frame + 1) % SPINNER.len(), // also redraws the connected time
             Message::Settings => {
                 std::thread::spawn(|| {
                     let _ = std::process::Command::new("cosmic-settings").arg("vpn").status();
@@ -268,13 +280,23 @@ impl cosmic::Application for Vpn {
             Link::Down => "com.aqib.vpn-symbolic",
             _ => "com.aqib.vpn-connecting-symbolic",
         };
-        self.core.applet.icon_button(glyph).padding(style::bar_padding(&self.core.applet)).on_press_down(Message::TogglePopup).into()
+        let (icon_size, _) = self.core.applet.suggested_size(true);
+        let mut content = row![].spacing(4).align_y(Alignment::Center);
+        content = content.push(icon::from_name(glyph).size(icon_size).symbolic(true));
+        if let Some(e) = self.entries.iter().find(|e| e.link == Link::Connected) {
+            content = content.push(self.core.applet.text(format!("{} · {}", e.name, elapsed(e.since))));
+        }
+        let btn = button::custom(content)
+            .on_press_down(Message::TogglePopup)
+            .class(Button::AppletIcon)
+            .padding(style::bar_padding(&self.core.applet));
+        self.core.applet.autosize_window(btn).into()
     }
 
     fn view_window(&self, _id: window::Id) -> Element<'_, Message> {
         let item = |c: Element<'static, Message>| -> Element<'static, Message> { container(c).padding([4, 14]).width(Length::Fill).into() };
         let status = match self.entries.iter().find(|e| self.link(e) == Link::Connected) {
-            Some(e) => format!("Connected to {}", e.name),
+            Some(e) => format!("Connected to {} · {}", e.name, elapsed(e.since)),
             None if self.overall() == Link::Connecting => "Connecting…".to_string(),
             None => "Not Connected".to_string(),
         };
@@ -342,6 +364,9 @@ impl cosmic::Application for Vpn {
         ];
         if self.popup.is_some() && self.entries.iter().any(|e| self.link(e) == Link::Connecting) {
             subs.push(cosmic::iced::time::every(Duration::from_millis(100)).map(|_| Message::Tick));
+        }
+        if self.entries.iter().any(|e| e.link == Link::Connected) {
+            subs.push(cosmic::iced::time::every(Duration::from_secs(30)).map(|_| Message::Tick));
         }
         Subscription::batch(subs)
     }
