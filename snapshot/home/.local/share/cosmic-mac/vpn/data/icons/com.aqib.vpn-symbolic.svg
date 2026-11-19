@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- VPN off: shield outline -->
+  <path fill="none" stroke="#2e3436" stroke-width="1.4" stroke-linejoin="round" d="M8 1.7L13 3.5V7.6C13 10.6 10.9 13 8 14.3C5.1 13 3 10.6 3 7.6V3.5Z"/>
+</svg>

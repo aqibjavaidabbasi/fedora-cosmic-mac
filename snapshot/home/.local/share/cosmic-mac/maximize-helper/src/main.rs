@@ -885,6 +885,12 @@ impl ScreencopyHandler for App {
         let Some(output) = self.capture.as_ref().map(|(_, _, o)| o.clone()) else {
             return;
         };
+        // The compositor re-sends the buffer constraints when the window resizes (as it does
+        // while maximizing). A session takes one frame at a time; a second create_frame before
+        // the first is done is a protocol error that kills the helper, so wait for that frame.
+        if self.capture_pool.is_some() {
+            return;
+        }
         let (w, h) = formats.buffer_size;
         let preferred = [
             wl_shm::Format::Abgr8888,

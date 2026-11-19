@@ -87,6 +87,7 @@ put $P/plugins_wings 'Some(([
     "com.github.codevardhan.caffeine-applet",
     "com.aqib.CosmicMacBluetooth",
     "com.aqib.CosmicMacBattery",
+    "com.aqib.CosmicMacVpn",
     "com.aqib.CosmicMacWifi",
     "com.system76.CosmicPanelLauncherButton",
     "com.aqib.CosmicMacControlCenter",

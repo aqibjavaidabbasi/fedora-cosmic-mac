@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=VPN (Mac)
+Comment=Connect and disconnect NetworkManager VPNs from the top bar
+Type=Application
+Exec=cosmic-mac-vpn
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;VPN;Network;
+Icon=com.aqib.vpn-symbolic
+NoDisplay=true
+X-CosmicApplet=true
+X-CosmicHoverPopup=End
+X-OverflowPriority=10

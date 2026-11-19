@@ -46,7 +46,7 @@ stale() { [ -n "$FORCE" ] || [ "$1" != "$(cat "$D/$2" 2>/dev/null)" ]; }
 newer() { local b=$1; shift; [ -e "$b" ] && [ -n "$(find "$@" -type f \( -name '*.rs' -o -name '*.py' -o -name Cargo.toml \) -newer "$b" -print -quit 2>/dev/null)" ]; }
 # Helper apps (folder:binary): rebuilt when missing, forced, or their sources or shared/ changed.
 HELPERS="control-center:cosmic-mac-control-center battery:cosmic-mac-battery wifi:cosmic-mac-wifi bluetooth:cosmic-mac-bluetooth
-stats:cosmic-mac-stats mac-menu:cosmic-mac-menu separator:cosmic-mac-separator dev:cosmic-mac-dev autoquit:cosmic-mac-autoquit"
+stats:cosmic-mac-stats mac-menu:cosmic-mac-menu separator:cosmic-mac-separator dev:cosmic-mac-dev vpn:cosmic-mac-vpn autoquit:cosmic-mac-autoquit"
 helper_stale() { [ ! -x "$HOME/.local/bin/$2" ] || newer "$HOME/.local/bin/$2" "$D/$1" "$D/shared"; }
 helpers_current() { local h; for h in $HELPERS; do helper_stale "${h%%:*}" "${h#*:}" && return 1; done; return 0; }
 # The Notification Center patch (or the code it copies in) changed: rebuild it.
