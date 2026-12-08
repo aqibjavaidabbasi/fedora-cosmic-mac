@@ -165,6 +165,13 @@ put $C/com.system76.CosmicPanelButton/v1/configs "{
 K=$C/com.system76.CosmicTk/v1
 put $K/icon_theme '"MacTahoe-COSMIC"'
 put $K/header_size Compact
+# COSMIC 1.12 reads the icon theme, cursor and UI font from the theme itself
+# (CosmicTheme.*/v2), not CosmicTk; the settings daemon copies them to GTK.
+for t in Dark Light; do for d in $C/com.system76.CosmicTheme.$t/v2 $C/com.system76.CosmicTheme.$t.Builder/v2; do
+    put $d/icon_theme '"MacTahoe-COSMIC"'
+    put $d/cursor_theme 'Some("WhiteSur-cursors")'
+    [ -f $K/interface_font ] && put $d/font "$(cat $K/interface_font)"
+done; done
 
 # --- Super+Space opens app search (like Cmd+Space); Super+Alt+S sleeps -----
 # (Super+Alt+S replaces COSMIC's default Screen Reader toggle; the screen reader stays
