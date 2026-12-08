@@ -139,3 +139,11 @@ if (n5, n6, n7, n8, n9) != (1, 1, 1, 1, 1):
     print("panel-button dock patch failed", (n5, n6, n7, n8, n9), file=sys.stderr)
     sys.exit(1)
 open(p, "w").write(s)
+
+# COSMIC 1.12: cosmic::desktop is behind libcosmic's "desktop" feature, which a
+# workspace build gets from other applets but `cargo build -p cosmic-panel-button` does not.
+t = "cosmic-panel-button/Cargo.toml"
+c = open(t).read()
+if '"desktop"' not in c:
+    c = c.replace("libcosmic.workspace = true", 'libcosmic = { workspace = true, features = ["desktop"] }', 1)
+    open(t, "w").write(c)

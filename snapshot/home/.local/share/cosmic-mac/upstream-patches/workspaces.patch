@@ -18,7 +18,7 @@ index b9692e0..1e90e0a 100644
              let Some(session) = session.as_mut() else {
                  return;
 diff --git a/src/main.rs b/src/main.rs
-index 4ba8e05..e42157c 100644
+index 8f187e7..78909d8 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -112,6 +112,7 @@ enum Msg {
@@ -29,7 +29,7 @@ index 4ba8e05..e42157c 100644
      EnteredWorkspaceSidebarEntry(ExtWorkspaceHandleV1, bool),
      DbusInterface(zbus::Result<dbus::Interface>),
      DBus(dbus::Event),
-@@ -458,10 +459,8 @@ impl App {
+@@ -459,10 +460,8 @@ impl App {
                  .any(|w| w.handle().id() == workspace_handle)
          }) {
              let active = cosmic::theme::active();
@@ -42,7 +42,7 @@ index 4ba8e05..e42157c 100644
  
              let mut rects = Vec::new();
              let mut strips: Vec<Rectangle> = self
-@@ -990,6 +989,43 @@ impl Application for App {
+@@ -991,6 +990,43 @@ impl Application for App {
                      }
                  }
              }

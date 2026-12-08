@@ -139,7 +139,7 @@ sub(r"fn app_list_icon_style\(selected: bool\) -> cosmic::theme::Button \{\n",
     "    let selected = _selected;\n")
 
 # --- hover message ------------------------------------------------------------
-sub(r"(enum Message \{\n    Wayland\(WaylandUpdate\),)", r"\1\n    MacHover(Option<f32>),\n    MacPointer(window::Id, Option<cosmic::iced::Point>),\n    MacTick,")
+sub(r"(enum Message \{\n    Wayland\((?:Box<)?WaylandUpdate>?\),)", r"\1\n    MacHover(Option<f32>),\n    MacPointer(window::Id, Option<cosmic::iced::Point>),\n    MacTick,")
 sub(r"(    fn update\(&mut self, message: Self::Message\) -> app::Task<Self::Message> \{\n        match message \{\n)",
     r"""\1            Message::MacHover(pos) => {
                 MAC_HOVER.with(|h| h.set(pos));
@@ -274,7 +274,7 @@ sub(r"(                cosmic::iced::core::Event::Mouse\(\n                    c
 
 sub(r"(    fn subscription\(&self\) -> Subscription<Message> \{\n        Subscription::batch\(\[\n)",
     r"""\1            if MAC_ANIM.with(|a| a.get()) {
-                cosmic::iced::time::every(Duration::from_millis(16)).map(|_| Message::MacTick)
+                cosmic::iced::time::every(std::time::Duration::from_millis(16)).map(|_| Message::MacTick)
             } else {
                 Subscription::none()
             },

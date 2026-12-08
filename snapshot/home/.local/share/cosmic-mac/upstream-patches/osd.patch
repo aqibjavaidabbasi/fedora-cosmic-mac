@@ -1,8 +1,8 @@
 diff --git a/src/components/app.rs b/src/components/app.rs
-index edc50c7..0ec4cc0 100644
+index 9a02518..c7399bd 100644
 --- a/src/components/app.rs
 +++ b/src/components/app.rs
-@@ -1387,6 +1387,29 @@ impl cosmic::Application for App {
+@@ -1411,6 +1411,29 @@ impl cosmic::Application for App {
                  HashMap::from_iter(vec![("action", action)])
              );
              let countdown = &countdown.to_string();
@@ -33,10 +33,10 @@ index edc50c7..0ec4cc0 100644
  
              dialog = dialog
 diff --git a/src/components/polkit_dialog.rs b/src/components/polkit_dialog.rs
-index 1239599..55c1d86 100644
+index a91144f..3ba0f5d 100644
 --- a/src/components/polkit_dialog.rs
 +++ b/src/components/polkit_dialog.rs
-@@ -231,14 +231,18 @@ impl State {
+@@ -230,14 +230,18 @@ impl State {
                  .unwrap_or("dialog-authentication"),
          )
          .size(64);

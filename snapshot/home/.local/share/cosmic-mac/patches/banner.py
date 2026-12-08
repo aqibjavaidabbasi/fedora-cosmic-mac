@@ -35,36 +35,35 @@ patch("src/app.rs", [
 """, 1),
     # surface and popup widths follow the banner width
     (r"size: Some\(\(Some\(300\), Some\(1\)\)\)", "size: Some((Some(crate::mac_banner::width() as u32), Some(1)))", 1),
-    (r"\.min_width\(300\.0\)", ".min_width(crate::mac_banner::width())", 3),
-    (r"\.max_width\(300\.0\)", ".max_width(crate::mac_banner::width())", 3),
+    (r"\.min_width\(300\.0\)", ".min_width(crate::mac_banner::width())", 2),
+    (r"\.max_width\(300\.0\)", ".max_width(crate::mac_banner::width())", 2),
     (r"width: 300,", "width: crate::mac_banner::width() as i32,", 1),
     # the card
-    (r"                                let app_name = text::caption\(if n\.app_name\.len\(\) > 24 \{.*?                                \(n\.id, e\)\n",
-     """                                let body_elem = Element::from(
-                                    rich_text(html_to_spans(&n.body)).size(13.0 * crate::mac_banner::factor()),
-                                )
-                                .map(|_: ()| Message::Ignore);
-                                let e = crate::mac_banner::card(
-                                    n.notification_icon(),
-                                    n.app_name.lines().next().unwrap_or_default().chars().take(26).collect(),
-                                    n.summary.lines().next().unwrap_or_default().to_string(),
-                                    body_elem,
-                                    Message::Dismissed(n.id),
-                                    Message::ActivateNotification(n.id),
-                                );
-                                (n.id, e)
+    (r"let app_name = text::caption\(if n\.app_name\.len\(\) > 24 \{.*?\(n\.id, e\)\n",
+     """let body_elem = Element::from(
+                                rich_text(html_to_spans(&n.body)).size(13.0 * crate::mac_banner::factor()),
+                            )
+                            .map(|_: ()| Message::Ignore);
+                            let e = crate::mac_banner::card(
+                                n.notification_icon(),
+                                n.app_name.lines().next().unwrap_or_default().chars().take(26).collect(),
+                                n.summary.lines().next().unwrap_or_default().to_string(),
+                                body_elem,
+                                Message::Dismissed(n.id),
+                                Message::ActivateNotification(n.id),
+                            );
+                            (n.id, e)
 """, 1),
-    (r"                        let card_list = cosmic::widget::cards\(.*?\.width\(Length::Fixed\(300\.\)\);\n",
-     "                        let card_list = notif_elems.into_iter().next().unwrap_or_else(|| space::horizontal().into());\n", 1),
+    (r"let card_list = cosmic::widget::cards\(.*?\.width\(Length::Fixed\(300\.\)\);\n",
+     "let card_list = notif_elems.into_iter().next().unwrap_or_else(|| space::horizontal().into());\n", 1),
     (r"\.max_width\(300\.\)", ".max_width(crate::mac_banner::width())", 1),
     # banners sit close to the bar and to each other: each surface carries shadow room around
     # its card, so pull them together by that much (first banner, then the stacked ones)
-    (r"(\n\s+)\(0, -8\)(\n\s+\} else \{\n\s+)\(0, 8\)", r"\1(0, crate::mac_banner::pad() as i32 - 8)\2(0, 8 - crate::mac_banner::pad() as i32)", 2),
-    (r"(let \(p_id, _, p_size\) = self\.popups\.last\(\)\.unwrap\(\);.*?)\(0, crate::mac_banner::pad\(\) as i32 - 8\)(.*?)\(0, 8 - crate::mac_banner::pad\(\) as i32\)",
-     r"\1(0, 2 * crate::mac_banner::pad() as i32 - 10)\2(0, 10 - 2 * crate::mac_banner::pad() as i32)", 1),
-    # no rounded clipping of the popup: the card draws its own corners and shadow
-    (r"(            tasks\.push\(\n                corner_radius\(\n                    p_id,\n).*?(                \)\n                \.discard\(\),\n            \);)",
-     r"\1                    None,\n\2", 1),
-    (r"(                tasks\.push\(\n                    corner_radius\(\n                        id,\n).*?(                    \)\n                    \.discard\(\),\n                \);)",
-     r"\1                        None,\n\2", 1),
+    (r"(\n(\s+)let bottom = self\.anchored_at_bottom\(\);\n)",
+     r"\n\2let first = self.surface(layer).popups.is_empty();\1", 1),
+    (r"offset: if bottom \{ \(0, -8\) \} else \{ \(0, 8\) \},",
+     "offset: {\n                let p = crate::mac_banner::pad() as i32;\n                let d = if first { p - 8 } else { 2 * p - 10 };\n                if bottom { (0, d) } else { (0, -d) }\n            },", 1),
+    # no rounded clipping of the popups: the card draws its own corners and shadow
+    (r"(corner_radius\(\n\s+(?:p_id|id),\n\s+// TODO[^\n]*\n\s+)Some\(CornerRadius \{.*?\}\),\n",
+     r"\1None,\n", 2),
 ])

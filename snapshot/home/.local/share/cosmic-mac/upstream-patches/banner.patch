@@ -1,192 +1,171 @@
 diff --git a/src/app.rs b/src/app.rs
-index 99eca8c..ceedd68 100644
+index 71be7c2..d67bae5 100644
 --- a/src/app.rs
 +++ b/src/app.rs
-@@ -271,6 +271,7 @@ impl CosmicNotifications {
+@@ -343,13 +343,13 @@ impl CosmicNotifications {
+             keyboard_interactivity: KeyboardInteractivity::None,
+             namespace: "notifications".to_string(),
+             margin: self.margin_for(layer),
+-            size: Some((Some(300), Some(1))),
++            size: Some((Some(crate::mac_banner::width() as u32), Some(1))),
+             output: IcedOutput::Active, // TODO should we only create the notification on the output the applet is on?
+             size_limits: Limits::NONE
+-                .min_width(300.0)
++                .min_width(crate::mac_banner::width())
+                 .min_height(1.0)
+                 .max_height(1920.0)
+-                .max_width(300.0),
++                .max_width(crate::mac_banner::width()),
+             ..Default::default()
+         })
+     }
+@@ -374,7 +374,7 @@ impl CosmicNotifications {
+                 iced::Rectangle {
+                     x: 0,
+                     y: 6,
+-                    width: 300,
++                    width: crate::mac_banner::width() as i32,
+                     height: 1,
+                 },
+             ),
+@@ -390,14 +390,15 @@ impl CosmicNotifications {
+                     .unwrap_or_default(),
+             ),
+         };
++        let first = self.surface(layer).popups.is_empty();
+         let bottom = self.anchored_at_bottom();
+         let positioner = SctkPositioner {
+             size: None,
+             size_limits: Limits::NONE
+-                .min_width(300.0)
++                .min_width(crate::mac_banner::width())
+                 .min_height(1.0)
+                 .max_height(1920.0)
+-                .max_width(300.0),
++                .max_width(crate::mac_banner::width()),
+             anchor_rect,
+             anchor: if bottom {
+                 cosmic::cctk::sctk::reexports::protocols::xdg::shell::client::xdg_positioner::Anchor::Top
+@@ -410,7 +411,11 @@ impl CosmicNotifications {
+                 cosmic::cctk::sctk::reexports::protocols::xdg::shell::client::xdg_positioner::Gravity::Bottom
+             },
+             constraint_adjustment: 0, // TODO do we want to allow sliding if there is no other way?
+-            offset: if bottom { (0, -8) } else { (0, 8) },
++            offset: {
++                let p = crate::mac_banner::pad() as i32;
++                let d = if first { p - 8 } else { 2 * p - 10 };
++                if bottom { (0, d) } else { (0, -d) }
++            },
+             reactive: true,
+         };
+         let p_id = SurfaceId::unique();
+@@ -445,68 +450,30 @@ impl CosmicNotifications {
+                         .cards_on(layer)
+                         .rev()
+                         .map(|n| {
+-                            let app_name = text::caption(if n.app_name.len() > 24 {
+-                                Cow::from(format!(
+-                                    "{:.26}...",
+-                                    n.app_name.lines().next().unwrap_or_default()
+-                                ))
+-                            } else {
+-                                Cow::from(&n.app_name)
+-                            })
+-                            .width(Length::Fill);
+-
+-                            let close_notif = button::custom(
+-                                icon::from_name("window-close-symbolic")
+-                                    .size(16)
+-                                    .symbolic(true),
++                            let body_elem = Element::from(
++                                rich_text(html_to_spans(&n.body)).size(13.0 * crate::mac_banner::factor()),
+                             )
+-                            .on_press(Message::Dismissed(n.id))
+-                            .class(cosmic::theme::Button::Text);
+-
+-                            let e = Element::from(
+-                                column!(
+-                                    if let Some(icon) = n.notification_icon() {
+-                                        row![icon.size(16), app_name, close_notif]
+-                                            .spacing(8)
+-                                            .align_y(Alignment::Center)
+-                                    } else {
+-                                        row![app_name, close_notif]
+-                                            .spacing(8)
+-                                            .align_y(Alignment::Center)
+-                                    },
+-                                    column![
+-                                        text::body(n.summary.lines().next().unwrap_or_default())
+-                                            .width(Length::Fill),
+-                                        Element::from(rich_text(html_to_spans(&n.body)).size(12.0))
+-                                            .map(|_: ()| Message::Ignore)
+-                                    ]
+-                                )
+-                                .width(Length::Fill),
++                            .map(|_: ()| Message::Ignore);
++                            let e = crate::mac_banner::card(
++                                n.notification_icon(),
++                                n.app_name.lines().next().unwrap_or_default().chars().take(26).collect(),
++                                n.summary.lines().next().unwrap_or_default().to_string(),
++                                body_elem,
++                                Message::Dismissed(n.id),
++                                Message::ActivateNotification(n.id),
+                             );
+                             (n.id, e)
+                         })
+                         .nth(nth)
+                         .unzip();
+ 
+-                    let card_list = cosmic::widget::cards(
+-                        app.notifications_id.clone(),
+-                        notif_elems.into_iter().collect(),
+-                        Message::Ignore,
+-                        None::<fn(bool) -> Message>,
+-                        Some(move |_| Message::ActivateNotification(ids.unwrap())),
+-                        "",
+-                        "",
+-                        "",
+-                        None,
+-                        true,
+-                    )
+-                    .width(Length::Fixed(300.));
++                    let card_list = notif_elems.into_iter().next().unwrap_or_else(|| space::horizontal().into());
+ 
+                     Element::from(
+                         autosize::autosize(card_list, autosize_id.clone())
+                             .min_width(200.)
+                             .min_height(100.)
+-                            .max_width(300.)
++                            .max_width(crate::mac_banner::width())
+                             .max_height(1920.),
+                     )
+                     .map(cosmic::Action::App)
+@@ -515,12 +482,7 @@ impl CosmicNotifications {
+             corner_radius(
+                 p_id,
+                 // TODO use the theme for this and the cards...
+-                Some(CornerRadius {
+-                    top_left: rad_xs[0].round() as u32,
+-                    top_right: rad_xs[1].round() as u32,
+-                    bottom_left: rad_xs[2].round() as u32,
+-                    bottom_right: rad_xs[3].round() as u32,
+-                }),
++                None,
+             )
+             .discard(),
+         ])
+@@ -568,6 +530,7 @@ impl CosmicNotifications {
          &mut self,
          notification: Notification,
      ) -> Task<<CosmicNotifications as cosmic::app::Application>::Message> {
 +        crate::mac_banner::refresh(self.anchor.as_ref().and_then(|a| a.1.as_deref()));
-         if self
-             .popups
-             .iter()
-@@ -315,13 +316,13 @@ impl CosmicNotifications {
-                     bottom: 8,
-                     left: 8,
-                 },
--                size: Some((Some(300), Some(1))),
-+                size: Some((Some(crate::mac_banner::width() as u32), Some(1))),
-                 output: IcedOutput::Active, // TODO should we only create the notification on the output the applet is on?
-                 size_limits: Limits::NONE
--                    .min_width(300.0)
-+                    .min_width(crate::mac_banner::width())
-                     .min_height(1.0)
-                     .max_height(1920.0)
--                    .max_width(300.0),
-+                    .max_width(crate::mac_banner::width()),
-                 ..Default::default()
-             }));
-         };
-@@ -351,14 +352,14 @@ impl CosmicNotifications {
-                     SctkPositioner {
-                         size: None,
-                         size_limits: Limits::NONE
--                            .min_width(300.0)
-+                            .min_width(crate::mac_banner::width())
-                             .min_height(1.0)
-                             .max_height(1920.0)
--                            .max_width(300.0),
-+                            .max_width(crate::mac_banner::width()),
-                         anchor_rect: iced::Rectangle {
-                             x: 0,
-                             y: 6,
--                            width: 300,
-+                            width: crate::mac_banner::width() as i32,
-                             height: 1,
-                         },
-                         anchor: if self
-@@ -385,9 +386,9 @@ impl CosmicNotifications {
-                             .as_ref()
-                             .is_some_and(|a| a.0.contains(Anchor::BOTTOM))
-                         {
--                            (0, -8)
-+                            (0, crate::mac_banner::pad() as i32 - 8)
-                         } else {
--                            (0, 8)
-+                            (0, 8 - crate::mac_banner::pad() as i32)
-                         },
-                         reactive: true,
-                     },
-@@ -399,10 +400,10 @@ impl CosmicNotifications {
-                     SctkPositioner {
-                         size: None,
-                         size_limits: Limits::NONE
--                            .min_width(300.0)
-+                            .min_width(crate::mac_banner::width())
-                             .min_height(1.0)
-                             .max_height(1920.0)
--                            .max_width(300.0),
-+                            .max_width(crate::mac_banner::width()),
-                         anchor_rect: p_size
-                             .map(|s| iced::Rectangle {
-                                 x: 0,
-@@ -435,9 +436,9 @@ impl CosmicNotifications {
-                             .as_ref()
-                             .is_some_and(|a| a.0.contains(Anchor::BOTTOM))
-                         {
--                            (0, -8)
-+                            (0, 2 * crate::mac_banner::pad() as i32 - 10)
-                         } else {
--                            (0, 8)
-+                            (0, 10 - 2 * crate::mac_banner::pad() as i32)
-                         },
-                         reactive: true,
-                     },
-@@ -474,72 +475,30 @@ impl CosmicNotifications {
-                             .iter()
-                             .rev()
-                             .map(|n| {
--                                let app_name = text::caption(if n.app_name.len() > 24 {
--                                    Cow::from(format!(
--                                        "{:.26}...",
--                                        n.app_name.lines().next().unwrap_or_default()
--                                    ))
--                                } else {
--                                    Cow::from(&n.app_name)
--                                })
--                                .width(Length::Fill);
--
--                                let close_notif = button::custom(
--                                    icon::from_name("window-close-symbolic")
--                                        .size(16)
--                                        .symbolic(true),
-+                                let body_elem = Element::from(
-+                                    rich_text(html_to_spans(&n.body)).size(13.0 * crate::mac_banner::factor()),
-                                 )
--                                .on_press(Message::Dismissed(n.id))
--                                .class(cosmic::theme::Button::Text);
--
--                                let e = Element::from(
--                                    column!(
--                                        if let Some(icon) = n.notification_icon() {
--                                            row![icon.size(16), app_name, close_notif]
--                                                .spacing(8)
--                                                .align_y(Alignment::Center)
--                                        } else {
--                                            row![app_name, close_notif]
--                                                .spacing(8)
--                                                .align_y(Alignment::Center)
--                                        },
--                                        column![
--                                            text::body(
--                                                n.summary.lines().next().unwrap_or_default()
--                                            )
--                                            .width(Length::Fill),
--                                            Element::from(
--                                                rich_text(html_to_spans(&n.body)).size(12.0)
--                                            )
--                                            .map(|_: ()| Message::Ignore)
--                                        ]
--                                    )
--                                    .width(Length::Fill),
-+                                .map(|_: ()| Message::Ignore);
-+                                let e = crate::mac_banner::card(
-+                                    n.notification_icon(),
-+                                    n.app_name.lines().next().unwrap_or_default().chars().take(26).collect(),
-+                                    n.summary.lines().next().unwrap_or_default().to_string(),
-+                                    body_elem,
-+                                    Message::Dismissed(n.id),
-+                                    Message::ActivateNotification(n.id),
-                                 );
-                                 (n.id, e)
-                             })
-                             .nth(nth)
-                             .unzip();
- 
--                        let card_list = cosmic::widget::cards(
--                            app.notifications_id.clone(),
--                            notif_elems.into_iter().collect(),
--                            Message::Ignore,
--                            None::<fn(bool) -> Message>,
--                            Some(move |_| Message::ActivateNotification(ids.unwrap())),
--                            "",
--                            "",
--                            "",
--                            None,
--                            true,
--                        )
--                        .width(Length::Fixed(300.));
-+                        let card_list = notif_elems.into_iter().next().unwrap_or_else(|| space::horizontal().into());
- 
-                         Element::from(
-                             autosize::autosize(card_list, autosize_id.1.clone())
-                                 .min_width(200.)
-                                 .min_height(100.)
--                                .max_width(300.)
-+                                .max_width(crate::mac_banner::width())
-                                 .max_height(1920.),
-                         )
-                         .map(cosmic::Action::App)
-@@ -551,13 +510,7 @@ impl CosmicNotifications {
-             tasks.push(
-                 corner_radius(
-                     p_id,
--                    // TODO use the theme for this and the cards...
--                    Some(CornerRadius {
--                        top_left: rad_xs[0].round() as u32,
--                        top_right: rad_xs[1].round() as u32,
--                        bottom_left: rad_xs[2].round() as u32,
--                        bottom_right: rad_xs[3].round() as u32,
--                    }),
-+                    None,
-                 )
-                 .discard(),
-             );
-@@ -845,13 +798,7 @@ impl cosmic::Application for CosmicNotifications {
-                 tasks.push(
+         let mut timeout = u32::try_from(notification.expire_timeout).unwrap_or(3000);
+         let max_timeout = if notification.urgency() == 2 {
+             self.config.max_timeout_urgent
+@@ -895,12 +858,7 @@ impl cosmic::Application for CosmicNotifications {
                      corner_radius(
                          id,
--                        // TODO use the theme for this and the cards...
+                         // TODO use the theme for this and the cards...
 -                        Some(CornerRadius {
 -                            top_left: rad_xs[0].round() as u32,
 -                            top_right: rad_xs[1].round() as u32,
@@ -196,7 +175,173 @@ index 99eca8c..ceedd68 100644
 +                        None,
                      )
                      .discard(),
-                 );
+                     self.sync_surfaces(),
+diff --git a/src/mac_banner.rs b/src/mac_banner.rs
+new file mode 100644
+index 0000000..e8e23a1
+--- /dev/null
++++ b/src/mac_banner.rs
+@@ -0,0 +1,160 @@
++//! macOS notification banner for cosmic-notifications (cosmic-mac patches/banner.py).
++//!
++//! A rounded, softly frosted card with the app icon on the left, the app name small and
++//! grey, a bold title and the message below, a close button, and a soft drop shadow so it
++//! stands out from whatever is behind it. Everything scales with the display: 1.0 up to
++//! 1080p, about 1.07 on a 2560-wide display and 1.22 on a 3840-wide (4K) one, read from
++//! `cosmic-randr` for the output the banner appears on.
++
++use std::sync::atomic::{AtomicU32, Ordering};
++
++use cosmic::{
++    Element,
++    iced::{Alignment, Background, Border, Color, Length, Shadow, Vector},
++    theme,
++    widget::{self, button, container, icon, text},
++};
++use cosmic::iced::widget::{column, row};
++
++static FACTOR: AtomicU32 = AtomicU32::new(0x3f80_0000); // 1.0f32
++
++pub fn factor() -> f32 {
++    f32::from_bits(FACTOR.load(Ordering::Relaxed))
++}
++
++/// Room around the card for its shadow (the popup surface is transparent there).
++pub fn pad() -> f32 {
++    (22.0 * factor()).round()
++}
++
++/// Width of the whole popup surface: card plus shadow room.
++pub fn width() -> f32 {
++    (344.0 * factor()).round() + 2.0 * pad()
++}
++
++/// Re-read the display size. `output` is the output name when known, else the widest one.
++pub fn refresh(output: Option<&str>) {
++    let Ok(out) = std::process::Command::new("cosmic-randr").args(["list", "--kdl"]).output() else {
++        return;
++    };
++    let text = String::from_utf8_lossy(&out.stdout);
++    let mut name = String::new();
++    let mut enabled = false;
++    let mut scale = 1.0f32;
++    let mut widest = 0.0f32;
++    let mut wanted = None;
++    for line in text.lines() {
++        let l = line.trim();
++        if let Some(rest) = l.strip_prefix("output \"") {
++            name = rest.split('"').next().unwrap_or("").to_string();
++            enabled = l.contains("enabled=#true");
++            scale = 1.0;
++        } else if enabled && l.starts_with("scale ") {
++            scale = l[6..].trim().parse().unwrap_or(1.0);
++        } else if enabled && l.starts_with("mode ") && l.contains("current=#true") {
++            let mut it = l.split_whitespace().skip(1);
++            let w: f32 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++            let logical = w / scale.max(0.5);
++            widest = widest.max(logical);
++            if output == Some(name.as_str()) {
++                wanted = Some(logical);
++            }
++        }
++    }
++    let w = wanted.unwrap_or(widest);
++    if w > 0.0 {
++        let f = (1.0 + (w - 1920.0) / 1920.0 * 0.22).clamp(1.0, 1.3);
++        FACTOR.store(f.to_bits(), Ordering::Relaxed);
++    }
++}
++
++fn dim(t: &cosmic::Theme) -> cosmic::iced::widget::text::Style {
++    let mut c: Color = t.cosmic().on_bg_color().into();
++    c.a = 0.6;
++    cosmic::iced::widget::text::Style { color: Some(c), ..Default::default() }
++}
++
++/// Grey close button, like macOS (not the accent color).
++fn close_style(t: &cosmic::Theme, hover: f32) -> button::Style {
++    let on: Color = t.cosmic().on_bg_color().into();
++    let grey = Color { a: 0.55, ..on };
++    button::Style {
++        background: (hover > 0.0).then(|| Background::Color(Color { a: hover, ..on })),
++        border_radius: 999.0.into(),
++        icon_color: Some(grey),
++        text_color: Some(grey),
++        ..button::Style::new()
++    }
++}
++
++/// One banner. `body` is the already-built message text; `size()` of text is set here.
++pub fn card<'a, M: Clone + 'static>(
++    icon_el: Option<icon::Icon>,
++    app_name: String,
++    summary: String,
++    body: Element<'a, M>,
++    on_close: M,
++    on_press: M,
++) -> Element<'a, M> {
++    let f = factor();
++    let icon_size = (42.0 * f).round() as u16;
++    let lead: Element<'a, M> = match icon_el {
++        Some(i) => container(i.size(icon_size))
++            .width(Length::Fixed(icon_size as f32))
++            .height(Length::Fixed(icon_size as f32))
++            .into(),
++        None => widget::Space::new().width(Length::Fixed(icon_size as f32)).into(),
++    };
++    let close = button::custom(icon::from_name("window-close-symbolic").size((14.0 * f).round() as u16).symbolic(true))
++        .padding((4.0 * f).round() as u16)
++        .class(theme::Button::Custom {
++            active: Box::new(|_, t| close_style(t, 0.0)),
++            hovered: Box::new(|_, t| close_style(t, 0.10)),
++            pressed: Box::new(|_, t| close_style(t, 0.18)),
++            disabled: Box::new(|t| close_style(t, 0.0)),
++        })
++        .on_press(on_close);
++    let top = row![
++        text::caption(app_name)
++            .size(11.0 * f)
++            .class(theme::Text::Custom(dim))
++            .width(Length::Fill)
++            .wrapping(cosmic::iced::widget::text::Wrapping::None),
++        close,
++    ]
++    .align_y(Alignment::Center);
++    let text_col = column![
++        top,
++        text::body(summary)
++            .size(14.0 * f)
++            .font(cosmic::font::bold())
++            .width(Length::Fill),
++        body,
++    ]
++    .spacing((2.0 * f).round())
++    .width(Length::Fill);
++
++    let card = container(row![lead, text_col].spacing((12.0 * f).round()).align_y(Alignment::Start))
++        .padding([(12.0 * f).round() as u16, (14.0 * f).round() as u16])
++        .width(Length::Fixed((344.0 * f).round()))
++        .class(theme::Container::custom(move |t| {
++            let c = t.cosmic();
++            let on: Color = c.on_bg_color().into();
++            // same frosted tint as the System Settings sidebar
++            let tint = if c.is_dark { Color::from_rgba(0.15, 0.15, 0.16, 0.96) } else { Color::from_rgba(0.925, 0.925, 0.945, 0.96) };
++            container::Style {
++                background: Some(Background::Color(tint)),
++                text_color: Some(on),
++                icon_color: Some(on),
++                border: Border { radius: (18.0 * f).into(), width: 1.0, color: Color { a: 0.10, ..on } },
++                shadow: Shadow {
++                    color: Color::from_rgba(0.0, 0.0, 0.0, if c.is_dark { 0.55 } else { 0.30 }),
++                    offset: Vector::new(0.0, 8.0 * f),
++                    blur_radius: 26.0 * f,
++                },
++                snap: true,
++            }
++        }));
++    let p = pad();
++    widget::mouse_area(container(card).padding([p, p, p, p])).on_press(on_press).into()
++}
 diff --git a/src/main.rs b/src/main.rs
 index 22a5818..4e62792 100644
 --- a/src/main.rs

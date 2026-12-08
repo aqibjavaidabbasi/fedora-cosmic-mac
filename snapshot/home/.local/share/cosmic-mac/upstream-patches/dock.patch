@@ -1,8 +1,8 @@
 diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
-index 08bda82..58e5be3 100755
+index 7267f0f..a1e787b 100755
 --- a/cosmic-app-list/src/app.rs
 +++ b/cosmic-app-list/src/app.rs
-@@ -82,10 +82,66 @@ struct AppletIconData {
+@@ -89,10 +89,66 @@ struct AppletIconData {
  
  static DND_FAVORITES: u64 = u64::MAX;
  
@@ -70,7 +70,7 @@ index 08bda82..58e5be3 100755
          let (h_padding, v_padding) = if applet.is_horizontal() {
              (major_padding as f32, cross_padding as f32)
          } else {
-@@ -135,6 +191,17 @@ impl AppletIconData {
+@@ -142,6 +198,17 @@ impl AppletIconData {
                  h_padding,
              ],
          };
@@ -88,7 +88,7 @@ index 08bda82..58e5be3 100755
          AppletIconData {
              icon_size,
              icon_spacing,
-@@ -208,14 +275,24 @@ impl DockItem {
+@@ -215,14 +282,24 @@ impl DockItem {
          let toplevel_count = filtered_toplevels.len();
  
          let app_icon = AppletIconData::new(applet);
@@ -115,17 +115,17 @@ index 08bda82..58e5be3 100755
  
          let indicator = {
              let container = if toplevel_count <= 1 {
-@@ -388,6 +465,9 @@ pub enum PopupType {
+@@ -391,6 +468,9 @@ pub enum PopupType {
  #[derive(Debug, Clone)]
- enum Message {
-     Wayland(WaylandUpdate),
+ pub enum Message {
+     Wayland(Box<WaylandUpdate>),
 +    MacHover(Option<f32>),
 +    MacPointer(window::Id, Option<cosmic::iced::Point>),
 +    MacTick,
      PinApp(u32),
      UnpinApp(u32),
      Popup(u32, window::Id),
-@@ -591,7 +671,22 @@ fn window_menu_style(selected: bool) -> cosmic::theme::Button {
+@@ -574,7 +654,22 @@ fn window_menu_style(selected: bool) -> cosmic::theme::Button {
      }
  }
  
@@ -149,7 +149,7 @@ index 08bda82..58e5be3 100755
      Button::Custom {
          active: Box::new(move |focused, theme| {
              let a = button::Catalog::active(theme, focused, selected, &Button::AppletIcon);
-@@ -877,6 +972,51 @@ impl cosmic::Application for CosmicAppList {
+@@ -882,6 +977,51 @@ impl cosmic::Application for CosmicAppList {
  
      fn update(&mut self, message: Self::Message) -> app::Task<Self::Message> {
          match message {
@@ -201,7 +201,7 @@ index 08bda82..58e5be3 100755
              Message::Popup(id, parent_window_id) => {
                  if let Some(Popup {
                      parent,
-@@ -1741,6 +1881,45 @@ impl cosmic::Application for CosmicAppList {
+@@ -1724,6 +1864,45 @@ impl cosmic::Application for CosmicAppList {
              PanelAnchor::Top | PanelAnchor::Bottom => true,
              PanelAnchor::Left | PanelAnchor::Right => false,
          };
@@ -247,7 +247,7 @@ index 08bda82..58e5be3 100755
          let divider_padding = match self.core.applet.size {
              Size::Hardcoded(_) => 4,
              Size::PanelSize(ref s) => {
-@@ -1977,10 +2156,15 @@ impl cosmic::Application for CosmicAppList {
+@@ -1957,10 +2136,15 @@ impl cosmic::Application for CosmicAppList {
                  )
                  .drag_id(DND_FAVORITES),
                  row(active).spacing(app_icon.icon_spacing).into(),
@@ -267,7 +267,7 @@ index 08bda82..58e5be3 100755
              )
          } else {
              (
-@@ -2052,6 +2236,22 @@ impl cosmic::Application for CosmicAppList {
+@@ -2032,6 +2216,22 @@ impl cosmic::Application for CosmicAppList {
              }
          }
  
@@ -290,19 +290,19 @@ index 08bda82..58e5be3 100755
          self.core
              .applet
              .autosize_window(content)
-@@ -2484,6 +2684,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -2477,6 +2677,11 @@ impl cosmic::Application for CosmicAppList {
  
      fn subscription(&self) -> Subscription<Message> {
          Subscription::batch([
 +            if MAC_ANIM.with(|a| a.get()) {
-+                cosmic::iced::time::every(Duration::from_millis(16)).map(|_| Message::MacTick)
++                cosmic::iced::time::every(std::time::Duration::from_millis(16)).map(|_| Message::MacTick)
 +            } else {
 +                Subscription::none()
 +            },
-             wayland_subscription().map(Message::Wayland),
+             wayland_subscription().map(|e| Message::Wayland(Box::new(e))),
              listen_with(|e, _, id| match e {
                  cosmic::iced::core::Event::PlatformSpecific(event::PlatformSpecific::Wayland(
-@@ -2495,6 +2700,12 @@ impl cosmic::Application for CosmicAppList {
+@@ -2488,6 +2693,12 @@ impl cosmic::Application for CosmicAppList {
                  cosmic::iced::core::Event::Mouse(
                      cosmic::iced::core::mouse::Event::ButtonPressed(_),
                  ) => Some(Message::Pressed(id)),

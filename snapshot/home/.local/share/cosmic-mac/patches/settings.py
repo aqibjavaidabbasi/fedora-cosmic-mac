@@ -126,6 +126,8 @@ open(w, "w").write(t)
 # Appearance: accent colours as a row of small round swatches beside the label,
 # like macOS, instead of a grid of big squares.
 a = "cosmic-settings/src/pages/desktop/appearance/mode_and_colors.rs"
+if not os.path.exists(a):  # COSMIC 1.12 renamed it
+    a = "cosmic-settings/src/pages/desktop/appearance/colors_and_style.rs"
 t = open(a).read()
 t, n3 = re.subn(
     r"(fn accent_color_palette<'a>\(.*?\n)(\s*for &color in accent \{\n\s*accent_palette_row\.push\()color_button\(\n(\s*Some\(Message::PaletteAccent\(color\.into\(\)\)\),\n\s*color\.into\(\),\n\s*cur_accent == color,\n)\s*48,\n\s*48,\n(\s*\)\);)",
@@ -135,9 +137,9 @@ t, n4 = re.subn(
     "    let _ = space_xxs;\n"
     "    cosmic::iced::widget::row![\n"
     "        text::body(&descriptions[labels[\"accent_color\"]]).width(Length::Fill),\n"
-    "        widget::flex_row(accent_palette_row).spacing(10).align_items(Alignment::Center)\n"
+    "        widget::flex_row(accent_palette_row).spacing(10).align_items(cosmic::iced::Alignment::Center)\n"
     "    ]\n"
-    "    .align_y(Alignment::Center)",
+    "    .align_y(cosmic::iced::Alignment::Center)",
     t, count=1)
 t, n5 = re.subn(r"(\n/// A button for selecting a color or gradient\.\n)", r'''
 /// A round 22px colour swatch with a ring when selected (macOS accent picker).

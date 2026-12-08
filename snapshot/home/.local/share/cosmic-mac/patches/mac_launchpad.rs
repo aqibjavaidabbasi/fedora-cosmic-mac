@@ -142,13 +142,6 @@ pub(super) fn view<'a>(app: &'a CosmicAppLibrary) -> Element<'a, Message> {
             match *item {
                 Item::App(i) => {
                     let entry = &app.entry_path_input[i];
-                    let gpu_idx = app.gpus.as_ref().map(|gpus| {
-                        if entry.prefers_dgpu {
-                            gpus.iter().position(|gpu| !gpu.default).unwrap_or(0)
-                        } else {
-                            gpus.iter().position(|gpu| gpu.default).unwrap_or(0)
-                        }
-                    });
                     let dup = entry.path.as_ref().and_then(|path| app.duplicates.get(path));
                     let selected = app.menu.is_some_and(|m| m == i);
                     ApplicationButton::new(
@@ -158,7 +151,7 @@ pub(super) fn view<'a>(app: &'a CosmicAppLibrary) -> Element<'a, Message> {
                         &entry.path,
                         move |rect| Message::OpenContextMenu(rect, i),
                         if app.menu.is_none() {
-                            Some(Message::ActivateApp(i, gpu_idx))
+                            Some(Message::ActivateApp(i, None))
                         } else if selected {
                             Some(Message::CloseContextMenu)
                         } else {
