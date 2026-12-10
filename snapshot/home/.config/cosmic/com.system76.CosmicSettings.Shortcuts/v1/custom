@@ -1,3 +1,5 @@
 {
     (modifiers: [Super], key: "space"): System(Launcher),
+    (modifiers: [Ctrl, Super], key: "q"): System(LockScreen),
+    (modifiers: [Super], key: "l"): System(LockScreen),
 }
