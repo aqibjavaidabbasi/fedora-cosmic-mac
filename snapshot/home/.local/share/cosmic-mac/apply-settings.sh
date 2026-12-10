@@ -164,15 +164,9 @@ K=$C/com.system76.CosmicTk/v1
 put $K/icon_theme '"MacTahoe-COSMIC"'
 put $K/header_size Compact
 
-# --- Custom shortcuts --------------------------------------------------------
-# Super+Space opens app search (like Cmd+Space).
-# Ctrl+Super+Q locks the screen (like Ctrl+Cmd+Q); Super+L locks too, as on
-# most Linux desktops (it replaces COSMIC's Super+L "focus right"; Super+Right
-# still does that). COSMIC's own Super+Escape lock keeps working.
+# --- Super+Space opens app search (like Cmd+Space) -------------------------
 put $C/com.system76.CosmicSettings.Shortcuts/v1/custom '{
     (modifiers: [Super], key: "space"): System(Launcher),
-    (modifiers: [Ctrl, Super], key: "q"): System(LockScreen),
-    (modifiers: [Super], key: "l"): System(LockScreen),
 }'
 
 # --- GTK apps inside COSMIC (COSMIC has its own settings database) ---------

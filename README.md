@@ -17,7 +17,6 @@ A macOS-style COSMIC desktop for Fedora. It survives COSMIC and Fedora updates w
 - **Claude Desktop title bar:** the Claude app draws its own window buttons, so `claude-titlebar.sh` makes a patched copy (instant, no extra disk space; the system package is never touched) that uses the normal system title bar, plus a launcher `claude-desktop-mac` that the app's menu entry now starts. The launcher re-creates the copy when the package updates; run `~/.local/share/cosmic-mac/claude-titlebar.sh --remove` to go back to the stock app.
 - **System alerts:** Log Out, Restart and Shut Down confirmations and password prompts are small macOS-style cards: icon on top, bold centered title, capsule buttons with the default one in blue.
 - **Spotlight:** Super+Space opens a centered Spotlight Search pill with Apps, Files, Shortcuts and Settings buttons; suggestions appear as you type.
-- **Lock screen:** Ctrl+Super+Q (like Ctrl+Cmd+Q) or Super+L locks the screen; COSMIC's own Super+Escape still works too.
 - **System Settings:** a macOS-style sidebar (search on top, colored icons, grouped pages).
 - **App switcher:** Alt+Tab shows a macOS Command-Tab style row of big app icons, with the selected app's name under it.
 - **Extras:** overview thumbnails are centered, and there are a Mac-style system monitor and a caffeine applet.
